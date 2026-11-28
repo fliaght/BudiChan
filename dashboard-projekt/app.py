@@ -155,7 +155,7 @@ div[class*="st-key-pcard-"] {{
     background: linear-gradient(180deg, rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0.01));
     border: 1px solid #1f2630;
     border-radius: 0.75rem;
-    padding: 0.5rem 0.85rem 0.45rem 0.85rem;
+    padding: 0.3rem 0.85rem 0.28rem 0.85rem;
     justify-content: center;
     transition: border-color 0.15s, box-shadow 0.15s, transform 0.15s;
 }}
@@ -255,6 +255,10 @@ a.bdc-model:hover {{ border-color: {ACCENT}; color: {ACCENT} !important; }}
     .st-key-cardlist {{ display: grid !important; grid-template-columns: 1fr 1fr; gap: 0.5rem; }}
     div[class*="st-key-pcard-"] [data-testid="stMetricValue"] {{ font-size: 1.25rem; }}
     div[class*="st-key-pcard-"] {{ min-height: 0 !important; }}
+    /* Narrow cards: notes ("Heute gesamt", "zuletzt …") go below the value instead of beside it. */
+    div[class*="st-key-pcard-"] .stElementContainer:has([data-testid="stCaptionContainer"]) {{
+        position: static; margin-top: -0.35rem;
+    }}
 }}
 </style>
 """
@@ -511,8 +515,29 @@ def today_history(df: pd.DataFrame, device_id: str, metric: str, demo: bool) -> 
     return hist
 
 
-def latest_by_device(df: pd.DataFrame, devices: list[str]) -> dict:
-    """Newest recording of each device; only parameters that have a value are kept."""
+def last_known_values(device_id: str) -> dict[str, tuple[float, pd.Timestamp]]:
+    """Newest stored value of every parameter a device has ever reported: {metric: (value, time)}."""
+    with get_conn() as conn:
+        # SQLite returns the value of the row that holds MAX(ts).
+        rows = conn.execute(
+            "SELECT metric, value, MAX(ts) AS ts FROM api_readings "
+            "WHERE device_id = ? AND value IS NOT NULL GROUP BY metric",
+            (device_id,),
+        ).fetchall()
+    known = {}
+    for row in rows:
+        ts = pd.to_datetime(row["ts"], errors="coerce", utc=True)
+        if row["metric"] not in HIDDEN_METRICS and pd.notna(ts):
+            known[row["metric"]] = (float(row["value"]), ts.tz_convert(BERLIN_TZ))
+    return known
+
+
+def latest_by_device(df: pd.DataFrame, devices: list[str], demo: bool = False) -> dict:
+    """Newest recording of each device.
+
+    Some parameters are not in every recording (e.g. no speed when no vehicle was measured).
+    Their card stays visible with the last stored value; "stale" holds the time of that value.
+    """
     latest = {}
     for dev_id in devices:
         dev_rows = df[df["device_id"].astype(str) == dev_id]
@@ -525,6 +550,12 @@ def latest_by_device(df: pd.DataFrame, devices: list[str]) -> dict:
             val = pd.to_numeric(row[m], errors="coerce")
             if pd.notna(val):
                 raw[m] = float(val)
+        stale = {}
+        if not demo:
+            for m, (val, ts) in last_known_values(dev_id).items():
+                if m not in raw:
+                    raw[m] = val
+                    stale[m] = ts
         # Air quality from the PM means of the last 60 minutes.
         last_hour = dev_rows[dev_rows["dt_local"] > dev_dt - pd.Timedelta(minutes=60)]
         for pm in AQ_LIMITS:
@@ -532,8 +563,20 @@ def latest_by_device(df: pd.DataFrame, devices: list[str]) -> dict:
                 mean = pd.to_numeric(last_hour[pm], errors="coerce").mean()
                 if pd.notna(mean):
                     raw[pm] = float(mean)
-        latest[dev_id] = {"dt": dev_dt, "values": card_values(raw)}
+                    stale.pop(pm, None)
+        # The PM values only appear as the air quality card.
+        old_pm = [stale.pop(pm) for pm in AQ_LIMITS if pm in stale]
+        if old_pm:
+            stale["air_quality"] = min(old_pm)
+        latest[dev_id] = {"dt": dev_dt, "values": card_values(raw), "stale": stale}
     return latest
+
+
+def stale_label(ts: pd.Timestamp) -> str:
+    """'zuletzt 19:54' for today, 'zuletzt 27.11. 19:54' for older values."""
+    if ts.date() == datetime.now(BERLIN_TZ).date():
+        return f"zuletzt {ts:%H:%M}"
+    return f"zuletzt {ts:%d.%m. %H:%M}"
 
 
 def today_totals(df: pd.DataFrame, device_id: str, demo: bool) -> dict[str, float]:
@@ -597,7 +640,11 @@ def select_metric(metric: str) -> None:
 
 
 def render_cards(
-    values: dict[str, float], selected: str, totals: dict[str, float], timer: tuple[str, str]
+    values: dict[str, float],
+    selected: str,
+    totals: dict[str, float],
+    timer: tuple[str, str],
+    stale: dict[str, pd.Timestamp] | None = None,
 ) -> None:
     """Parameter cards as a vertical list (a 2-column grid on phones, see PAGE_CSS)."""
     styles = [
@@ -609,8 +656,8 @@ def render_cards(
         styles.append(f'div.st-key-pcard-air_quality [data-testid="stMetricValue"] {{ color: {color}; }}')
     # Same total height for every location: the cards share the column height (minus the timer).
     gap = 8
-    card_height = max(70, (CARD_COLUMN_HEIGHT - 58 - gap * (len(values) - 1)) // max(len(values), 1))
-    styles.append(f'div[class*="st-key-pcard-"] {{ min-height: {card_height}px; }}')
+    card_height = max(70, (CARD_COLUMN_HEIGHT - 58 - gap * (len(values) - 1)) / max(len(values), 1))
+    styles.append(f'div[class*="st-key-pcard-"] {{ min-height: {card_height:.1f}px; }}')
     timer_css, timer_markup = timer
     styles.append(timer_css)
     st.html(f"<style>{''.join(styles)}</style>")
@@ -622,8 +669,13 @@ def render_cards(
             label, _, _, icon = metric_info(metric)
             with st.container(key=f"pcard-{css_key(metric)}"):
                 st.metric(f":material/{icon}: {label}", fmt_metric(metric, value))
+                notes = []
                 if metric in totals:
-                    st.caption(f"Heute gesamt: **{fmt_de(totals[metric], 0)}**")
+                    notes.append(f"Heute gesamt: **{fmt_de(totals[metric], 0)}**")
+                if stale and metric in stale:
+                    notes.append(f":material/history: {stale_label(stale[metric])}")
+                if notes:
+                    st.caption(" · ".join(notes))
                 st.button(
                     f"Heutigen Verlauf anzeigen: {label}",
                     key=f"pbtn-{css_key(metric)}",
@@ -690,11 +742,17 @@ def render_history(df: pd.DataFrame, device_id: str, name: str, metric: str, dem
 
 def popup_html(name: str, device_id: str, current: dict) -> str:
     cells = []
+    stale = current.get("stale", {})
     for m, v in current["values"].items():
         style = f"color:{AQ_CLASSES[int(v) - 1][1]};" if m == "air_quality" else ""
+        when = (
+            f" <span style='color:{MUTED};font-weight:400;font-size:0.85em'>({stale[m]:%H:%M})</span>"
+            if m in stale
+            else ""
+        )
         cells.append(
             f"<div style='color:{MUTED}'>{html.escape(metric_label(m))}</div>"
-            f"<div style='text-align:right;font-weight:600;{style}'>{html.escape(fmt_metric(m, v))}</div>"
+            f"<div style='text-align:right;font-weight:600;{style}'>{html.escape(fmt_metric(m, v))}{when}</div>"
         )
     return (
         "<div class='bdc-pop' style='font-family:sans-serif;font-size:12px'>"
@@ -1096,7 +1154,7 @@ def dashboard() -> None:
         st.info("Für die ausgewählten Geräte liegen noch keine Messwerte vor.")
         return
 
-    latest = latest_by_device(filtered, devices)
+    latest = latest_by_device(filtered, devices, safe_mode)
 
     device = st.session_state.get("selected_device")
     if device not in devices:
@@ -1125,7 +1183,11 @@ def dashboard() -> None:
     cards_col, center_col = st.columns([1, 2.5], gap="medium")
     with cards_col:
         render_cards(
-            current["values"], metric, today_totals(filtered, device, safe_mode), timer_html(safe_mode, auto_refresh)
+            current["values"],
+            metric,
+            today_totals(filtered, device, safe_mode),
+            timer_html(safe_mode, auto_refresh),
+            current["stale"],
         )
     with center_col:
         render_history(df, device, name, metric, safe_mode)

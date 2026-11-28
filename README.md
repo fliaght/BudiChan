@@ -256,7 +256,7 @@ All timestamps are stored as the API delivers them: German local time with its U
   - The marker's popup lists all current values.
 - **Card panel**, showing the current 2-minute values of the selected location.
   - A **countdown bar** on top shows when the next recording is expected: the arrival time of the newest recording plus 120 s. The seconds and the bar tick in the browser between refreshes.
-  - Only parameters with a value get a card. For example, there is no "Höchstgeschwindigkeit" card when nothing passed by.
+  - Every parameter the device has ever reported gets a card. If the newest recording has no value for a parameter, the card shows the last stored value and marks it "zuletzt HH:MM". For example, "Höchstgeschwindigkeit" is only sent when a vehicle was measured. The map popup marks such values with the time in brackets.
   - Fahrzeuge, Autos, Fahrräder and Fußgänger also show **"Heute gesamt"**, the sum of all of today's 2-minute recordings.
   - PM2,5 and PM10 are combined into one **Luftqualität** card, shown in the class color.
   - Click a card to select that parameter. The selected card glows.
