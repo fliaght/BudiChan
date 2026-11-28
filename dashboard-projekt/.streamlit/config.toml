@@ -1,0 +1,18 @@
+# BuDiChan look: dark "cool black" theme with a cyan accent.
+[theme]
+base = "dark"
+primaryColor = "#22d3ee"
+backgroundColor = "#07090d"
+secondaryBackgroundColor = "#11151c"
+textColor = "#e6e9ef"
+borderColor = "#1f2630"
+baseRadius = "0.6rem"
+chartCategoricalColors = ["#22d3ee", "#a78bfa", "#34d399", "#f472b6", "#fbbf24"]
+
+[theme.sidebar]
+backgroundColor = "#0b0e13"
+secondaryBackgroundColor = "#141922"
+
+[client]
+# Hide Streamlit's "Deploy" button and developer menu.
+toolbarMode = "viewer"
