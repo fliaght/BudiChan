@@ -333,10 +333,13 @@ a.bdc-model:hover {{ border-color: {PRIDE["skyblue"]}; color: {PRIDE["skyblue"]}
 @media (max-width: 640px) {{
     [data-testid="stMainBlockContainer"] {{ padding: 3.4rem 0.75rem 1rem 0.75rem; }}
     .bdc-title {{ font-size: 1.5rem; }}
-    .bdc-sub {{ display: none; }}
+    /* Phones: only the motto, on its own line under the title. */
+    .bdc-sub {{ flex-basis: 100%; margin-top: -0.55rem; font-size: 0.9rem; }}
+    .bdc-sub-rest {{ display: none; }}
     .bdc-meta {{ display: block; margin-left: 0; }}
     .st-key-hdr [data-testid="stHorizontalBlock"] {{ flex-wrap: nowrap; align-items: center; }}
-    .st-key-hdr [data-testid="stColumn"] {{ min-width: 0 !important; width: auto !important; flex: 1 1 auto !important; }}
+    .st-key-hdr [data-testid="stColumn"] {{ min-width: 0 !important; width: auto !important; flex: 1 1 0 !important; }}
+    .st-key-hdr [data-testid="stColumn"]:last-child {{ flex: 0 0 auto !important; }}
     .st-key-cardlist {{ display: grid !important; grid-template-columns: 1fr 1fr; gap: 0.5rem; }}
     div[class*="st-key-pcard-"] [data-testid="stMetricValue"] {{ font-size: 1.25rem; }}
     div[class*="st-key-pcard-"] {{ min-height: 0 !important; }}
@@ -1216,8 +1219,8 @@ else:
     chip = ""
 head_left.html(
     f"<div class='bdc-header'><div class='bdc-title'>BuDiChan</div>{chip}"
-    "<div class='bdc-sub'><span class='bdc-motto'>Lautern ist bunt</span> · Live-Daten für alle, "
-    "die hier leben, lernen und lieben · Zeiten in deutscher Ortszeit</div></div>"
+    "<div class='bdc-sub'><span class='bdc-motto'>Lautern ist bunt</span><span class='bdc-sub-rest'> · "
+    "Live-Daten für alle, die hier leben, lernen und lieben · Zeiten in deutscher Ortszeit</span></div></div>"
 )
 
 
