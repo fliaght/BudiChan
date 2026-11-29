@@ -1,6 +1,6 @@
 # BuDiChan
 
-BuDiChan is a Streamlit dashboard for LoRa sensor kits in Kaiserslautern. It has a dark theme and shows the following on one page:
+BuDiChan is a Streamlit dashboard for LoRa sensor kits in Kaiserslautern. Its motto is **"Lautern ist bunt"**: a dark theme in the colors of the Progress Pride flag, gender-neutral German wording, and data for everyone in the city. It shows the following on one page:
 
 - the current values of a location as clickable cards, with a countdown to the next data update
 - today's history of the selected parameter, one point per 2 minutes
@@ -51,7 +51,7 @@ dashboard-projekt/
 ├── key.env                   # Worker configuration (API URL, API key, poll interval)
 ├── requirements.txt          # Python dependencies
 ├── .streamlit/
-│   ├── config.toml           # Theme (dark, cyan accent) and toolbar settings
+│   ├── config.toml           # Theme (dark, Pride colors) and toolbar settings
 │   └── secrets.toml          # Chatbot API key etc. – NOT in git, create it yourself
 ├── telemetry.db              # Live SQLite database (WAL mode; -shm / -wal are its side files)
 └── telemetry_backup.db       # Snapshot copy of an older database
@@ -159,16 +159,36 @@ If you set nothing, Streamlit uses port `8501` on all interfaces.
 
 ### 4. Theme (`.streamlit/config.toml`)
 
-The `[theme]` section sets the colors:
+The `[theme]` section sets the base colors:
 
 | Setting                    | Value     |
 |----------------------------|-----------|
 | Base                       | dark      |
-| Background                 | `#07090d` |
-| Cards and widgets          | `#11151c` |
-| Accent                     | `#22d3ee` (cyan) |
+| Background                 | `#100c18` (dark aubergine) |
+| Cards and widgets          | `#1b1428` |
+| Primary                    | `#b46bff` (violet) |
+| Chart colors               | the Pride colors below |
 
-The chatbot uses a cyan→violet gradient. `[client] toolbarMode = "viewer"` hides Streamlit's "Deploy" button. Restart Streamlit after you change this file.
+`[client] toolbarMode = "viewer"` hides Streamlit's "Deploy" button. Restart Streamlit after you change this file.
+
+The rest of the look is in `app.py` (`PRIDE`, `METRIC_COLORS`, `DEVICE_COLORS`, `PAGE_CSS`). It uses the colors of the Progress Pride flag, brightened a little for the dark background:
+
+| Name      | Color     | Used for |
+|-----------|-----------|----------|
+| red       | `#ff5a6e` | Fahrzeuge card and chart |
+| orange    | `#ff9f45` | Autos |
+| yellow    | `#ffd84d` | Radfahrende |
+| green     | `#3fd68a` | Zu Fuß Gehende |
+| blue      | `#5b8cff` | Temperatur |
+| violet    | `#b46bff` | Luftqualität card border, primary color |
+| pink      | `#f7a8c4` | Höchstgeschwindigkeit, Kit 4 map marker, countdown seconds |
+| light blue| `#5bcefa` | ID 3 map marker |
+| brown     | `#c08457` | other parameters |
+
+- Each card has a left border, icon and chart line in its own color.
+- A Progress Pride stripe runs along the top of the page and above the footer.
+- Rainbow gradients are used for the title, the `LIVE` chip, the countdown bar, the chat panel border, the BudiAI logo and the send button.
+- The Luftqualität value keeps the official UBA class colors, because they carry meaning.
 
 ### 5. Values set in code
 
@@ -249,7 +269,7 @@ All timestamps are stored as the API delivers them: German local time with its U
 - **Phones (≤ 640 px):** the columns stack in the order location and cards, chart, map, table, chat. The cards form a 2-column grid.
 
 **Features:**
-- **Header**: the name "BuDiChan" with a `LIVE` chip when auto-refresh is on, or a `DEMO` chip in demo mode.
+- **Header**: the name "BuDiChan" in rainbow colors, the motto "Lautern ist bunt", and a `LIVE` chip when auto-refresh is on (a `DEMO` chip in demo mode).
   - The **Einstellungen** button on the right opens Demo-Modus, Automatisch aktualisieren (every 15 s) and the device filter.
 - **Standort** (selected location): Kit 4 is selected when the page opens.
   - Click a map marker to switch.
@@ -257,18 +277,21 @@ All timestamps are stored as the API delivers them: German local time with its U
 - **Card panel**, showing the current 2-minute values of the selected location.
   - A **countdown bar** on top shows when the next recording is expected: the arrival time of the newest recording plus 120 s. The seconds and the bar tick in the browser between refreshes.
   - Every parameter the device has ever reported gets a card. If the newest recording has no value for a parameter, the card shows the last stored value and marks it "zuletzt HH:MM". For example, "Höchstgeschwindigkeit" is only sent when a vehicle was measured. The map popup marks such values with the time in brackets.
-  - Fahrzeuge, Autos, Fahrräder and Fußgänger also show **"Heute gesamt"**, the sum of all of today's 2-minute recordings.
+  - Fahrzeuge, Autos, Radfahrende and Zu Fuß Gehende also show **"Heute gesamt"**, the sum of all of today's 2-minute recordings.
   - PM2,5 and PM10 are combined into one **Luftqualität** card, shown in the class color.
-  - Click a card to select that parameter. The selected card glows.
+  - Click a card to select that parameter. The selected card glows in its own color.
 - **Heutiger Verlauf** (today's history): a chart of the selected parameter for the selected location.
   - It covers 00:00 to 24:00 German time, with one point per 2-minute recording.
   - Counts are shown "pro 2 min".
   - For Luftqualität, the chart shows the class over the day as colored steps.
-- **Gerätestandorte** (map): a dark OpenStreetMap map with one marker per device.
+- **Unsere Messstellen** (map): a dark OpenStreetMap map with one marker per device, each in its own color.
   - The markers sit low enough that a popup never hides the other marker.
 - **Letzte Messwerte** (table): recent raw 2-minute readings, including PM2,5 and PM10.
 - **Demo-Modus**: built-in simulated readings instead of the database, for demos without network access.
 - **Refreshing**: only the dashboard part of the page is refreshed (a Streamlit fragment). Clicks and chat messages respond immediately.
+- **Footer**: "Lautern ist bunt – offene Daten für alle Menschen in der Stadt, egal woher sie kommen, wen sie lieben oder wie sie sich identifizieren."
+
+**Inclusive wording.** The UI uses gender-neutral German, following the terms of the German road traffic regulations (StVO): "Zu Fuß Gehende" instead of "Fußgänger", and "Radfahrende" instead of "Fahrräder". BudiAI greets everyone with "Hier sind alle Fragen willkommen, egal wer du bist". The keys inside the chatbot's `Kontext` JSON (for example `Fußgänger`) and the system prompt stay as they were in training, so BudiAI's own answers can still use those words.
 
 Numbers and dates use German formatting: `9,0 °C`, `28.11.2026 19:00`.
 

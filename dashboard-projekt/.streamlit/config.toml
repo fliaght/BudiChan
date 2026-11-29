@@ -1,17 +1,17 @@
-# BuDiChan look: dark "cool black" theme with a cyan accent.
+# BuDiChan look: dark aubergine theme with the colors of the Progress Pride flag.
 [theme]
 base = "dark"
-primaryColor = "#22d3ee"
-backgroundColor = "#07090d"
-secondaryBackgroundColor = "#11151c"
-textColor = "#e6e9ef"
-borderColor = "#1f2630"
-baseRadius = "0.6rem"
-chartCategoricalColors = ["#22d3ee", "#a78bfa", "#34d399", "#f472b6", "#fbbf24"]
+primaryColor = "#b46bff"
+backgroundColor = "#100c18"
+secondaryBackgroundColor = "#1b1428"
+textColor = "#f4efff"
+borderColor = "#2e2442"
+baseRadius = "0.9rem"
+chartCategoricalColors = ["#ff5a6e", "#ff9f45", "#ffd84d", "#3fd68a", "#5b8cff", "#b46bff", "#f7a8c4", "#5bcefa"]
 
 [theme.sidebar]
-backgroundColor = "#0b0e13"
-secondaryBackgroundColor = "#141922"
+backgroundColor = "#0d0a14"
+secondaryBackgroundColor = "#191225"
 
 [client]
 # Hide Streamlit's "Deploy" button and developer menu.

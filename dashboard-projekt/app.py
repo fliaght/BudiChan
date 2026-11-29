@@ -34,8 +34,69 @@ CARD_COLUMN_HEIGHT = 2 * CONTENT_HEIGHT + 140
 CHART_BUCKET_MINUTES = 2
 # BudiAI was trained on 15-minute windows, so its context groups the 2-minute recordings like that.
 CONTEXT_WINDOW_MINUTES = 15
-ACCENT = "#22d3ee"
-MUTED = "#8b94a3"
+# Look: dark aubergine background with the colors of the Progress Pride flag, brightened a little so
+# they read well on dark ground. Every parameter card has its own color.
+PRIDE = {
+    "red": "#ff5a6e",
+    "orange": "#ff9f45",
+    "yellow": "#ffd84d",
+    "green": "#3fd68a",
+    "blue": "#5b8cff",
+    "violet": "#b46bff",
+    "pink": "#f7a8c4",
+    "skyblue": "#5bcefa",
+    "brown": "#c08457",
+}
+RAINBOW = ["red", "orange", "yellow", "green", "blue", "violet"]
+ACCENT = PRIDE["violet"]
+MUTED = "#a99fbd"
+BG = "#100c18"
+PANEL_BORDER = "#2e2442"
+METRIC_COLORS = {
+    "vehicles": PRIDE["red"],
+    "cars": PRIDE["orange"],
+    "bicycles": PRIDE["yellow"],
+    "pedestrians": PRIDE["green"],
+    "count": PRIDE["green"],
+    "temperature": PRIDE["blue"],
+    "air_quality": PRIDE["violet"],
+    "humidity": PRIDE["skyblue"],
+    "noise": PRIDE["brown"],
+    "pm2_5": PRIDE["brown"],
+    "pm10": PRIDE["brown"],
+    "max_speed": PRIDE["pink"],
+    "speed": PRIDE["pink"],
+}
+# Map markers, one color per location (in SHOWN_DEVICES order).
+DEVICE_COLORS = [PRIDE["pink"], PRIDE["skyblue"], PRIDE["yellow"], PRIDE["green"]]
+
+
+def gradient(direction: str, names: list[str]) -> str:
+    return f"linear-gradient({direction}, {', '.join(PRIDE[n] for n in names)})"
+
+
+def stripes(colors: list[str]) -> str:
+    """Hard-edged color bands, like a flag."""
+    step = 100 / len(colors)
+    bands = [f"{c} {i * step:.2f}% {(i + 1) * step:.2f}%" for i, c in enumerate(colors)]
+    return f"linear-gradient(90deg, {', '.join(bands)})"
+
+
+def rgba(hex_color: str, alpha: float) -> str:
+    r, g, b = (int(hex_color[i : i + 2], 16) for i in (1, 3, 5))
+    return f"rgba({r}, {g}, {b}, {alpha})"
+
+
+def metric_color(metric: str) -> str:
+    return METRIC_COLORS.get(metric) or PRIDE[RAINBOW[sum(map(ord, metric)) % len(RAINBOW)]]
+
+
+RAINBOW_H = gradient("90deg", RAINBOW)
+RAINBOW_D = gradient("135deg", RAINBOW)
+# Progress Pride flag: white, pink, light blue, brown, black, then the rainbow.
+PROGRESS_STRIPE = stripes(
+    ["#ffffff", PRIDE["pink"], PRIDE["skyblue"], "#7a4a2a", "#1d1626"] + [PRIDE[n] for n in RAINBOW]
+)
 
 # Devices shown on the dashboard, in display order. The first one is selected by default.
 SHOWN_DEVICES = ["4", "3"]
@@ -45,8 +106,8 @@ SHOWN_DEVICES = ["4", "3"]
 METRICS = {
     "vehicles": ("Fahrzeuge", "", 0, "traffic"),
     "cars": ("Autos", "", 0, "directions_car"),
-    "bicycles": ("Fahrräder", "", 0, "pedal_bike"),
-    "pedestrians": ("Fußgänger", "", 0, "directions_walk"),
+    "bicycles": ("Radfahrende", "", 0, "pedal_bike"),
+    "pedestrians": ("Zu Fuß Gehende", "", 0, "directions_walk"),
     "count": ("Anzahl", "", 0, "tag"),
     "temperature": ("Temperatur", "°C", 1, "device_thermostat"),
     "air_quality": ("Luftqualität", "", 0, "air"),
@@ -94,7 +155,8 @@ LOCATION_WORDS = {
 }
 TOPIC_WORDS = {
     "vehicles": ("verkehr", "fahrzeug", "auto", "durchfahrt", "stau", "rad", "los", "voll"),
-    "pedestrians": ("fußgänger", "fussgänger", "passant", "leute", "menschen", "unterwegs", "los", "voll"),
+    "pedestrians": ("fußgänger", "fussgänger", "fuß", "fuss", "gehende", "passant", "leute", "menschen",
+                    "unterwegs", "los", "voll"),
     "pm2_5": ("luft", "feinstaub", "pm", "atmen", "smog"),
     "temperature": ("temperatur", "warm", "wärm", "kalt", "kält", "grad", "frier", "jacke", "wetter"),
 }
@@ -122,50 +184,72 @@ AQ_CLASSES = [
 ]
 AQ_LIMITS = {"pm2_5": (5, 15, 30, 50), "pm10": (9, 27, 54, 90)}  # upper bound of class 1..4
 
+SUGGESTION_CSS = "\n".join(
+    f".st-key-chat_suggest_{i} button {{ border-color: {rgba(PRIDE[c], 0.75)} !important; }}\n"
+    f".st-key-chat_suggest_{i} button:hover {{ background: {rgba(PRIDE[c], 0.14)} !important; "
+    f"border-color: {PRIDE[c]} !important; color: {PRIDE[c]} !important; }}"
+    for i, c in enumerate(["pink", "skyblue", "yellow", "green", "orange", "violet"])
+)
 PAGE_CSS = f"""
 <style>
 /* Compact page: less padding, wider content. */
 [data-testid="stMainBlockContainer"] {{ padding-top: 3.4rem; padding-bottom: 1rem; max-width: 1720px; }}
 [data-testid="stHeader"] {{ background: transparent; }}
-.bdc-header {{ display: flex; align-items: center; gap: 0.75rem; }}
+/* Progress Pride stripe along the top edge of the page. */
+[data-testid="stHeader"]::after {{
+    content: ""; position: absolute; top: 0; left: 0; right: 0; height: 6px; background: {PROGRESS_STRIPE};
+}}
+.bdc-header {{ display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }}
 .bdc-title {{
-    font-size: 1.9rem; font-weight: 800; letter-spacing: -0.02em; line-height: 1.15;
-    background: linear-gradient(90deg, #f5f7fa 0%, {ACCENT} 85%);
-    -webkit-background-clip: text; background-clip: text; color: transparent;
+    font-size: 1.9rem; font-weight: 800; letter-spacing: -0.01em; line-height: 1.15;
+    background: {RAINBOW_H}; -webkit-background-clip: text; background-clip: text; color: transparent;
 }}
 .bdc-chip {{
-    font-size: 0.68rem; font-weight: 700; letter-spacing: 0.08em; padding: 0.1rem 0.5rem;
-    border-radius: 999px; border: 1px solid {ACCENT}; color: {ACCENT};
+    font-size: 0.68rem; font-weight: 800; letter-spacing: 0.08em; padding: 0.12rem 0.55rem;
+    border-radius: 999px; background: {RAINBOW_H}; color: {BG};
 }}
-.bdc-chip.demo {{ border-color: #fbbf24; color: #fbbf24; }}
+.bdc-chip.demo {{ background: {PRIDE["yellow"]}; }}
 .bdc-chip .dot {{
     display: inline-block; width: 0.42rem; height: 0.42rem; border-radius: 50%;
-    background: {ACCENT}; margin-right: 0.35rem; animation: bdc-pulse 1.6s infinite;
+    background: {BG}; margin-right: 0.35rem; animation: bdc-pulse 1.6s infinite;
 }}
 @keyframes bdc-pulse {{ 0% {{ opacity: 1; }} 50% {{ opacity: 0.25; }} 100% {{ opacity: 1; }} }}
 .bdc-sub {{ color: {MUTED}; font-size: 0.85rem; }}
+.bdc-motto {{
+    font-weight: 700; background: {RAINBOW_H}; -webkit-background-clip: text; background-clip: text; color: transparent;
+}}
 .bdc-loc {{ font-size: 1.05rem; font-weight: 650; }}
 .bdc-meta {{ color: {MUTED}; font-size: 0.82rem; font-weight: 400; margin-left: 0.4rem; }}
-.bdc-section {{ font-weight: 650; font-size: 0.95rem; }}
+.bdc-section {{ font-weight: 650; font-size: 0.95rem; display: flex; align-items: center; gap: 0.45rem; }}
+/* Small rainbow dot in front of every section title. */
+.bdc-section::before {{
+    content: ""; width: 0.6rem; height: 0.6rem; border-radius: 50%; flex: none;
+    background: conic-gradient({", ".join(PRIDE[n] for n in RAINBOW)}, {PRIDE["red"]});
+}}
 .bdc-cap {{ color: {MUTED}; font-size: 0.78rem; margin-top: 0.1rem; }}
+.bdc-foot {{ color: {MUTED}; font-size: 0.78rem; text-align: center; margin-top: 0.4rem; }}
+.bdc-foot-stripe {{ height: 4px; border-radius: 999px; background: {PROGRESS_STRIPE}; margin: 0.2rem auto 0.5rem; max-width: 220px; }}
 
-/* Parameter cards: keyed container + invisible full-size button on top (whole card clickable). */
+/* Parameter cards: keyed container + invisible full-size button on top (whole card clickable).
+   --bdc-c is the card's own color (set per card in render_cards). */
 div[class*="st-key-pcard-"] {{
     position: relative;
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0.01));
-    border: 1px solid #1f2630;
-    border-radius: 0.75rem;
-    padding: 0.3rem 0.85rem 0.28rem 0.85rem;
+    background: linear-gradient(120deg, color-mix(in srgb, var(--bdc-c, {ACCENT}) 13%, transparent), rgba(255, 255, 255, 0.015) 65%);
+    border: 1px solid {PANEL_BORDER};
+    border-left: 5px solid var(--bdc-c, {ACCENT});
+    border-radius: 1.1rem;
+    padding: 0.3rem 0.85rem 0.28rem 0.8rem;
     justify-content: center;
     transition: border-color 0.15s, box-shadow 0.15s, transform 0.15s;
 }}
 div[class*="st-key-pcard-"]:hover {{
-    border-color: rgba(34, 211, 238, 0.6);
+    border-color: var(--bdc-c, {ACCENT});
     transform: translateY(-1px);
 }}
 div[class*="st-key-pcard-"] [data-testid="stMetricLabel"] {{ color: {MUTED}; }}
 div[class*="st-key-pcard-"] [data-testid="stMetricLabel"] p {{ font-size: 0.8rem; }}
-div[class*="st-key-pcard-"] [data-testid="stMetricValue"] {{ font-size: 1.5rem; font-weight: 650; }}
+div[class*="st-key-pcard-"] [data-testid="stMetricLabel"] span[role="img"] {{ color: var(--bdc-c, {ACCENT}); }}
+div[class*="st-key-pcard-"] [data-testid="stMetricValue"] {{ font-size: 1.5rem; font-weight: 700; }}
 div[class*="st-key-pbtn-"] {{ position: absolute; inset: 0; z-index: 2; }}
 div[class*="st-key-pbtn-"] .stButton,
 div[class*="st-key-pbtn-"] button {{ width: 100%; height: 100%; }}
@@ -173,22 +257,22 @@ div[class*="st-key-pbtn-"] button {{ opacity: 0; cursor: pointer; }}
 
 /* Card panel with the countdown bar to the next data update. */
 .st-key-cardpanel {{
-    border: 1px solid #1f2630; border-radius: 0.9rem; padding: 0.6rem 0.6rem 0.65rem 0.6rem;
+    border: 1px solid {PANEL_BORDER}; border-radius: 1.3rem; padding: 0.6rem 0.6rem 0.65rem 0.6rem;
     background: rgba(255, 255, 255, 0.015); gap: 0.45rem;
 }}
 .bdc-timer {{
     display: flex; justify-content: space-between; align-items: center; gap: 0.5rem;
     font-size: 0.76rem; line-height: 1.2rem; color: {MUTED}; white-space: nowrap;
 }}
-.bdc-timer b {{ color: {ACCENT}; font-variant-numeric: tabular-nums; }}
+.bdc-timer b {{ color: {PRIDE["pink"]}; font-variant-numeric: tabular-nums; }}
 .bdc-cd {{
     display: inline-block; height: 1.2rem; line-height: 1.2rem; overflow: hidden; vertical-align: top;
     min-width: 1.6em; text-align: right;
 }}
 .bdc-cd > span {{ display: block; }}
-.bdc-timer-track {{ height: 4px; border-radius: 999px; background: #1a212b; overflow: hidden; margin-top: 0.3rem; }}
-.bdc-timer-fill {{ height: 100%; border-radius: 999px; background: linear-gradient(90deg, {ACCENT}, #a78bfa); }}
-.bdc-timer-fill.waiting {{ width: 100%; opacity: 0.35; animation: bdc-pulse 1.2s infinite; }}
+.bdc-timer-track {{ height: 6px; border-radius: 999px; background: #221a31; overflow: hidden; margin-top: 0.3rem; }}
+.bdc-timer-fill {{ height: 100%; border-radius: 999px; background: {RAINBOW_H}; }}
+.bdc-timer-fill.waiting {{ width: 100%; opacity: 0.4; animation: bdc-pulse 1.2s infinite; }}
 
 /* Vertical card list. */
 .st-key-cardlist {{ gap: 0.5rem; }}
@@ -199,48 +283,49 @@ div[class*="st-key-pcard-"] [data-testid="stCaptionContainer"],
 div[class*="st-key-pcard-"] [data-testid="stCaptionContainer"] p {{
     font-size: 0.75rem; line-height: 1.2; margin: 0 !important; padding: 0;
 }}
-/* Example questions above the chat. */
-.st-key-chatsuggest button {{ padding: 0.15rem 0.6rem; min-height: 0; border-radius: 999px; }}
+/* Example questions above the chat: pills, each in its own color. */
+.st-key-chatsuggest button {{ padding: 0.15rem 0.65rem; min-height: 0; border-radius: 999px; }}
 .st-key-chatsuggest button p {{ font-size: 0.78rem; white-space: normal; text-align: left; }}
+{SUGGESTION_CSS}
 
-/* Chat panel on the right: highlighted with an accent border and glow. */
+/* Chat panel on the right: rainbow border and a soft glow. */
 .st-key-chatpanel {{
-    background: linear-gradient(180deg, rgba(34, 211, 238, 0.08), rgba(167, 139, 250, 0.05) 45%, #0c1016 100%);
-    border: 1px solid rgba(34, 211, 238, 0.55);
-    border-radius: 1rem;
+    border: 2px solid transparent;
+    background: linear-gradient(180deg, #1c1430, #120d1d 55%, {BG}) padding-box, {RAINBOW_D} border-box;
+    border-radius: 1.3rem;
     padding: 0.8rem 0.9rem 0.85rem 0.9rem;
     gap: 0.6rem;
-    box-shadow: 0 0 0 1px rgba(167, 139, 250, 0.18), 0 0 34px rgba(34, 211, 238, 0.14);
+    box-shadow: 0 0 34px {rgba(PRIDE["violet"], 0.22)}, 0 0 60px {rgba(PRIDE["pink"], 0.08)};
 }}
 .bdc-chat-head {{ display: flex; align-items: center; gap: 0.65rem; }}
-.bdc-logo img {{ width: 2.4rem; height: 2.4rem; display: block; filter: drop-shadow(0 0 10px rgba(34, 211, 238, 0.45)); }}
+.bdc-logo img {{ width: 2.4rem; height: 2.4rem; display: block; filter: drop-shadow(0 0 10px {rgba(PRIDE["violet"], 0.5)}); }}
 .bdc-chat-title {{
     font-size: 1.2rem; font-weight: 800; line-height: 1.1;
-    background: linear-gradient(90deg, {ACCENT}, #a78bfa); -webkit-background-clip: text; background-clip: text; color: transparent;
+    background: {RAINBOW_H}; -webkit-background-clip: text; background-clip: text; color: transparent;
 }}
 .bdc-chat-sub {{ color: {MUTED}; font-size: 0.78rem; }}
 a.bdc-model {{
     display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.74rem; font-weight: 600;
-    padding: 0.18rem 0.65rem; border-radius: 999px; border: 1px solid rgba(167, 139, 250, 0.6);
-    background: rgba(167, 139, 250, 0.10); color: #c4b5fd !important; text-decoration: none !important;
+    padding: 0.18rem 0.65rem; border-radius: 999px; border: 1px solid {rgba(PRIDE["pink"], 0.7)};
+    background: {rgba(PRIDE["pink"], 0.10)}; color: {PRIDE["pink"]} !important; text-decoration: none !important;
 }}
-a.bdc-model:hover {{ border-color: {ACCENT}; color: {ACCENT} !important; }}
+a.bdc-model:hover {{ border-color: {PRIDE["skyblue"]}; color: {PRIDE["skyblue"]} !important; }}
 .bdc-model-dot {{
-    width: 0.45rem; height: 0.45rem; border-radius: 50%;
-    background: linear-gradient(135deg, {ACCENT}, #a78bfa); box-shadow: 0 0 8px {ACCENT};
+    width: 0.5rem; height: 0.5rem; border-radius: 50%;
+    background: conic-gradient({", ".join(PRIDE[n] for n in RAINBOW)}, {PRIDE["red"]});
 }}
 .st-key-chatpanel [data-testid="stChatInput"] {{
-    border: 1px solid rgba(34, 211, 238, 0.6); border-radius: 0.9rem;
-    box-shadow: 0 0 18px rgba(34, 211, 238, 0.16);
+    border: 1px solid {rgba(PRIDE["violet"], 0.7)}; border-radius: 1rem;
+    box-shadow: 0 0 18px {rgba(PRIDE["violet"], 0.2)};
 }}
 .st-key-chatpanel [data-testid="stChatInputSubmitButton"] {{
-    background: linear-gradient(135deg, {ACCENT}, #a78bfa) !important;
-    color: #07090d !important;
-    min-width: 2.5rem; min-height: 2.5rem; border-radius: 0.75rem !important;
-    box-shadow: 0 0 16px rgba(34, 211, 238, 0.55);
+    background: {RAINBOW_D} !important;
+    color: {BG} !important;
+    min-width: 2.5rem; min-height: 2.5rem; border-radius: 999px !important;
+    box-shadow: 0 0 16px {rgba(PRIDE["pink"], 0.55)};
     opacity: 1 !important;
 }}
-.st-key-chatpanel [data-testid="stChatInputSubmitButton"] svg {{ color: #07090d; fill: #07090d; }}
+.st-key-chatpanel [data-testid="stChatInputSubmitButton"] svg {{ color: {BG}; fill: {BG}; }}
 .st-key-chatpanel [data-testid="stChatInputSubmitButton"]:hover {{ filter: brightness(1.12); }}
 .st-key-chatpanel [data-testid="stChatMessage"] {{ padding: 0.35rem 0.5rem; }}
 
@@ -267,19 +352,20 @@ a.bdc-model:hover {{ border-color: {ACCENT}; color: {ACCENT} !important; }}
 # CSS filter on the tile layer only, plus dark popups/tooltips.
 MAP_CSS = """
 <style>
-.leaflet-container { background: #07090d; }
-.leaflet-tile-pane { filter: invert(100%) hue-rotate(180deg) brightness(92%) contrast(88%) saturate(60%); }
+.leaflet-container { background: #100c18; }
+.leaflet-tile-pane { filter: invert(100%) hue-rotate(200deg) brightness(90%) contrast(88%) saturate(55%); }
 .leaflet-control-attribution {
-    background: rgba(7, 9, 13, 0.75) !important; color: #8b94a3; font-size: 9px; line-height: 1.3; padding: 0 4px;
+    background: rgba(16, 12, 24, 0.75) !important; color: #a99fbd; font-size: 9px; line-height: 1.3; padding: 0 4px;
 }
-.leaflet-control-attribution a { color: #22d3ee; }
+.leaflet-control-attribution a { color: #f7a8c4; }
 .leaflet-popup-content-wrapper, .leaflet-popup-tip {
-    background: #11151c; color: #e6e9ef; border: 1px solid #1f2630;
-    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.55);
+    background: #1b1428; color: #f4efff; border: 1px solid rgba(180, 107, 255, 0.55);
+    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.55), 0 0 18px rgba(180, 107, 255, 0.2);
 }
+.leaflet-popup-content-wrapper { border-radius: 14px; }
 .leaflet-popup-content { margin: 10px 14px; }
-.leaflet-container a.leaflet-popup-close-button { color: #8b94a3; }
-.leaflet-tooltip { background: #11151c; color: #e6e9ef; border: 1px solid #1f2630; }
+.leaflet-container a.leaflet-popup-close-button { color: #a99fbd; }
+.leaflet-tooltip { background: #1b1428; color: #f4efff; border: 1px solid #2e2442; }
 .bdc-pop { min-width: 330px; }
 .bdc-pop-grid { grid-template-columns: auto auto auto auto; }
 @media (max-width: 480px) {
@@ -647,10 +733,12 @@ def render_cards(
     stale: dict[str, pd.Timestamp] | None = None,
 ) -> None:
     """Parameter cards as a vertical list (a 2-column grid on phones, see PAGE_CSS)."""
-    styles = [
-        f"div.st-key-pcard-{css_key(selected)} {{ border-color: {ACCENT}; "
-        f"box-shadow: 0 0 0 1px {ACCENT}, 0 0 22px rgba(34, 211, 238, 0.22); }}"
-    ]
+    styles = [f"div.st-key-pcard-{css_key(m)} {{ --bdc-c: {metric_color(m)}; }}" for m in values]
+    sel = metric_color(selected)
+    styles.append(
+        f"div.st-key-pcard-{css_key(selected)} {{ border-color: {sel}; "
+        f"box-shadow: 0 0 0 1px {sel}, 0 0 24px {rgba(sel, 0.3)}; }}"
+    )
     if "air_quality" in values:
         color = AQ_CLASSES[int(values["air_quality"]) - 1][1]
         styles.append(f'div.st-key-pcard-air_quality [data-testid="stMetricValue"] {{ color: {color}; }}')
@@ -702,7 +790,7 @@ def render_history(df: pd.DataFrame, device_id: str, name: str, metric: str, dem
                 x=hist["dt_plot"],
                 y=levels,
                 mode="lines+markers",
-                line={"shape": "hv", "color": "rgba(230, 233, 239, 0.35)", "width": 2},
+                line={"shape": "hv", "color": "rgba(244, 239, 255, 0.35)", "width": 2},
                 marker={"size": 9 if len(levels) <= 120 else 4, "color": [AQ_CLASSES[lv - 1][1] for lv in levels]},
                 text=[AQ_CLASSES[lv - 1][0] for lv in levels],
                 hovertemplate="%{x|%H:%M} · %{text}<extra></extra>",
@@ -716,16 +804,17 @@ def render_history(df: pd.DataFrame, device_id: str, name: str, metric: str, dem
         )
     else:
         _, unit, decimals, _ = metric_info(metric)
+        color = metric_color(metric)
         non_negative = hist["value"].min() >= 0
         fig = go.Figure(
             go.Scatter(
                 x=hist["dt_plot"],
                 y=hist["value"],
                 mode="lines+markers" if len(hist) <= 120 else "lines",
-                line={"color": ACCENT, "width": 1.8},
-                marker={"size": 5, "color": ACCENT},
+                line={"color": color, "width": 2},
+                marker={"size": 5, "color": color},
                 fill="tozeroy" if non_negative else None,
-                fillcolor="rgba(34, 211, 238, 0.12)",
+                fillcolor=rgba(color, 0.14),
                 hovertemplate=f"%{{x|%H:%M}} · %{{y:.{decimals}f}} {unit}<extra></extra>",
             )
         )
@@ -763,10 +852,15 @@ def popup_html(name: str, device_id: str, current: dict) -> str:
     )
 
 
+def device_color(device_id: str) -> str:
+    index = SHOWN_DEVICES.index(device_id) if device_id in SHOWN_DEVICES else int(device_id or 0)
+    return DEVICE_COLORS[index % len(DEVICE_COLORS)]
+
+
 def render_map(devices: list[str], latest: dict, locations: dict) -> None:
     st.html(
-        "<div class='bdc-section'>Gerätestandorte</div>"
-        "<div class='bdc-cap'>Marker anklicken, um den Standort zu wechseln</div>"
+        "<div class='bdc-section'>Unsere Messstellen</div>"
+        "<div class='bdc-cap'>Punkt antippen oder anklicken, um den Standort zu wechseln</div>"
     )
     points = []
     for dev_id in devices:
@@ -783,16 +877,17 @@ def render_map(devices: list[str], latest: dict, locations: dict) -> None:
     m = folium.Map(location=[avg_lat, avg_lon], zoom_start=13, tiles="OpenStreetMap")
     m.get_root().header.add_child(folium.Element(MAP_CSS))
     for p in points:
+        color = device_color(p["dev_id"])
         folium.CircleMarker(
             location=[p["lat"], p["lon"]],
             radius=12,
-            color=ACCENT,
-            weight=2,
+            color=color,
+            weight=3,
             fill=True,
-            fill_color=ACCENT,
-            fill_opacity=0.35,
+            fill_color=color,
+            fill_opacity=0.4,
             popup=folium.Popup(popup_html(p["name"], p["dev_id"], latest[p["dev_id"]]), max_width=460),
-            tooltip=f"{p['name']} – anklicken für aktuelle Werte",
+            tooltip=f"{p['name']} – antippen für aktuelle Werte",
         ).add_to(m)
     # Keep the markers in the lower part of the map: a popup opens above its marker, and with
     # room there Leaflet does not pan the other marker out of view.
@@ -1075,8 +1170,9 @@ def chat_panel(demo: bool) -> None:
             if not history:
                 with st.chat_message("assistant", avatar=AVATARS["assistant"]):
                     st.markdown(
-                        "Hallo! Ich bin **BudiAI** – unser eigenes Sprachmodell, speziell für "
-                        "Kaiserslautern feinabgestimmt. Frag mich zu Verkehr, Fußgängern, Temperatur und "
+                        "Hallo und willkommen – schön, dass du da bist! Ich bin **BudiAI**, unser eigenes "
+                        "Sprachmodell, speziell für Kaiserslautern feinabgestimmt. Hier sind alle Fragen "
+                        "willkommen, egal wer du bist. Frag mich zu Verkehr, Menschen zu Fuß, Temperatur und "
                         "Luft an den Messstellen oder zu Lautern. Ohne Ortsangabe nutze ich den Standort, "
                         "der links ausgewählt ist."
                     )
@@ -1086,7 +1182,7 @@ def chat_panel(demo: bool) -> None:
                     if msg.get("note"):
                         st.caption(f":material/database: {msg['note']}")
 
-        typed = st.chat_input("Frage an BudiAI …", key="chat_input")
+        typed = st.chat_input("Deine Frage an BudiAI …", key="chat_input")
         prompt = typed or prompt
         if prompt:
             with box:
@@ -1120,7 +1216,8 @@ else:
     chip = ""
 head_left.html(
     f"<div class='bdc-header'><div class='bdc-title'>BuDiChan</div>{chip}"
-    "<div class='bdc-sub'>Live-Sensordaten aus Kaiserslautern · Zeiten in deutscher Ortszeit</div></div>"
+    "<div class='bdc-sub'><span class='bdc-motto'>Lautern ist bunt</span> · Live-Daten für alle, "
+    "die hier leben, lernen und lieben · Zeiten in deutscher Ortszeit</div></div>"
 )
 
 
@@ -1216,3 +1313,9 @@ with main_col:
     dashboard()
 with chat_col:
     chat_panel(safe_mode)
+
+st.html(
+    "<div class='bdc-foot'><div class='bdc-foot-stripe'></div>"
+    "BuDiChan · Lautern ist bunt – offene Daten für alle Menschen in der Stadt, "
+    "egal woher sie kommen, wen sie lieben oder wie sie sich identifizieren.</div>"
+)
