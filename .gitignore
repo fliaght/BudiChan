@@ -3,3 +3,6 @@ __pycache__/
 *.log
 **/.streamlit/secrets.toml
 dashboard-projekt/lautern_facts.json
+# SQLite creates these next to the database while it is open.
+*.db-shm
+*.db-wal
